@@ -56,6 +56,20 @@ const nextConfig: NextConfig = {
     async headers() {
         return [
             {
+                // Baseline hardening for every route (as upstream; no HSTS here
+                // because the practice install is usually reached via plain
+                // HTTP in the LAN). CSP is limited to frame-ancestors: a full
+                // script/style policy needs nonce plumbing for antd first.
+                source: "/:path*",
+                headers: [
+                    { key: "X-Content-Type-Options", value: "nosniff" },
+                    { key: "X-Frame-Options", value: "SAMEORIGIN" },
+                    { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+                    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+                    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+                ],
+            },
+            {
                 source: "/:path*",
                 headers: [
                     {

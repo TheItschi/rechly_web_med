@@ -34,6 +34,18 @@ Dieser Fork ergänzt Rechly um die Abrechnung ärztlicher Leistungen nach GOÄ (
 
 Hinweis: Beide Kataloge gelten instanzweit. Im Appwrite-Mehrbenutzerbetrieb kann jeder angemeldete Nutzer sie ersetzen.
 
+## Sicherheit
+
+- Next.js 16.4.6 (Sicherheitsupdate, wie upstream).
+- API-Änderungen (POST/PUT/PATCH/DELETE) von fremden Websites werden abgewiesen
+  (`src/proxy.ts`, Origin-/Sec-Fetch-Site-Prüfung). Wichtig, weil die LAN-Installation
+  keinen Login hat.
+- Sicherheits-Header (nosniff, SAMEORIGIN, Referrer-/Permissions-Policy); kein HSTS,
+  da im LAN meist per HTTP erreichbar.
+- KI-Endpunkte: lokale Adressen (Ollama/llama.cpp im LAN) im Desktop-Modus erlaubt,
+  Cloud-Metadaten-Adressen gesperrt; Upload-Größen begrenzt.
+- `/api/admin/setup-collections` (nur Appwrite-Betrieb) verlangt `CLEANUP_API_SECRET`.
+
 ## Grenzen
 
 - „Sitzung“ wird über das Leistungsdatum angenähert; mehrere Inanspruchnahmen an einem Tag (mit Uhrzeit) bitte bestätigen.

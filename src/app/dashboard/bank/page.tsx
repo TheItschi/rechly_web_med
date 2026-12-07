@@ -29,7 +29,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useBankStore } from "@/store/bankStore";
 import { useInvoiceStore } from "@/store/invoiceStore";
 import { importBankTransactions } from "@/lib/bankService";
-import { readCamtFile } from "@/lib/bank/readCamtFile";
+import { findAutoMatchInvoice } from "@/lib/bank/autoMatch";
+import { CAMT_LIMITS } from "@/lib/bank/camtFile";
 import { formatCurrency } from "@/lib/currencyUtils";
 import type { BankTransaction, InvoiceWithClient } from "@/types";
 
@@ -51,7 +52,8 @@ export default function BankPage() {
     const [importFormat, setImportFormat] = useState("camt");
     const [csvText, setCsvText] = useState("");
     /** CAMT: XML documents of the selected .xml/.zip */
-    const [xmlFiles, setXmlFiles] = useState<string[]>([]);
+    /** CAMT: the selected .xml/.zip, uploaded as is and inflated on the server */
+    const [camtFile, setCamtFile] = useState<File | null>(null);
     const [fileName, setFileName] = useState("");
     const [importing, setImporting] = useState(false);
     const [matchModalOpen, setMatchModalOpen] = useState(false);
@@ -66,20 +68,20 @@ export default function BankPage() {
     const handleAutoMatch = () => {
         const unmatched = transactions.filter((t) => t.status === "unmatched");
         let matchCount = 0;
+        // An invoice matched in this pass must not match a second time.
+        const usedInvoiceIds = new Set<string>();
 
         for (const tx of unmatched) {
-            // Match by amount and invoice number reference
-            const candidate = (invoices as InvoiceWithClient[]).find((inv) => {
-                if (inv.status === "paid") return false;
-                const amountMatch =
-                    Math.abs(inv.total_gross - Math.abs(tx.amount)) < 0.02;
-                const refMatch = tx.description
-                    ?.toLowerCase()
-                    .includes(inv.invoice_number?.toLowerCase() ?? "");
-                return amountMatch || refMatch;
-            });
+            // Signed amounts: a debit never "pays" a patient invoice
+            const candidate = findAutoMatchInvoice(
+                tx,
+                (invoices as InvoiceWithClient[]).filter(
+                    (inv) => !inv.id || !usedInvoiceIds.has(inv.id),
+                ),
+            );
 
             if (candidate) {
+                if (candidate.id) usedInvoiceIds.add(candidate.id);
                 matchTx(tx.id!, candidate.id!).catch(() => {});
                 matchCount++;
             }
@@ -96,13 +98,13 @@ export default function BankPage() {
 
     const handleImport = async () => {
         const isCamt = importFormat === "camt";
-        if (isCamt ? !xmlFiles.length : !csvText.trim()) {
+        if (isCamt ? !camtFile : !csvText.trim()) {
             message.error(t("bank.importEmpty"));
             return;
         }
         setImporting(true);
         try {
-            const result = await importBankTransactions(csvText, importFormat, isCamt ? xmlFiles : undefined);
+            const result = await importBankTransactions(csvText, importFormat, isCamt ? camtFile ?? undefined : undefined);
             message.success(
                 t("bank.importSuccess")
                     .replace("{0}", String(result.imported))
@@ -112,7 +114,7 @@ export default function BankPage() {
             fetchTransactions(true);
             setImportModalOpen(false);
             setCsvText("");
-            setXmlFiles([]);
+            setCamtFile(null);
             setFileName("");
         } catch (error) {
             const detail = error instanceof Error && error.message !== "Failed to import bank transactions" ? `: ${error.message}` : "";
@@ -365,7 +367,7 @@ export default function BankPage() {
                             onChange={(value: string) => {
                                 setImportFormat(value);
                                 setCsvText("");
-                                setXmlFiles([]);
+                                setCamtFile(null);
                                 setFileName("");
                             }}
                             style={{ width: 320 }}
@@ -401,12 +403,13 @@ export default function BankPage() {
                             beforeUpload={(file) => {
                                 setFileName(file.name);
                                 if (importFormat === "camt") {
-                                    readCamtFile(file)
-                                        .then((docs) => {
-                                            setXmlFiles(docs);
-                                            if (!docs.length) message.error("Keine XML-Datei im ZIP gefunden");
-                                        })
-                                        .catch(() => message.error("Datei konnte nicht gelesen werden"));
+                                    // Sent as is; the server unpacks and checks the bounds.
+                                    if (file.size > CAMT_LIMITS.maxUploadBytes) {
+                                        setCamtFile(null);
+                                        message.error("Die Datei ist zu groß (max. 10 MB).");
+                                    } else {
+                                        setCamtFile(file);
+                                    }
                                     return false;
                                 }
                                 const reader = new FileReader();
@@ -424,9 +427,9 @@ export default function BankPage() {
                                     : t("bank.uploadHint")}
                             </p>
                         </Upload.Dragger>
-                        {importFormat === "camt" && xmlFiles.length > 0 && (
+                        {importFormat === "camt" && camtFile && (
                             <Text type="secondary" style={{ fontSize: 12 }}>
-                                {fileName} · {xmlFiles.length} {xmlFiles.length === 1 ? "Kontoauszug" : "Kontoauszüge"}
+                                {fileName} · {(camtFile.size / 1024).toLocaleString("de-DE", { maximumFractionDigits: 0 })} KB
                             </Text>
                         )}
                         {importFormat !== "camt" && csvText && (

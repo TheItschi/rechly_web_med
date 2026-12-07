@@ -14,13 +14,24 @@ export async function getAllBankTransactions(
 export async function importBankTransactions(
     csvText: string,
     format: string,
-    xmlFiles?: string[],
+    camtFile?: File,
 ): Promise<{ imported: number; duplicates: number; skippedPending?: number }> {
-    const res = await fetch("/api/bank-transactions/import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(format === "camt" ? { format, xmlFiles } : { csvText, format }),
-    });
+    let res: Response;
+    if (format === "camt") {
+        // Raw .xml/.zip as multipart form data; the server inflates it
+        // (posting decompressed XML as JSON can exceed proxy body limits).
+        if (!camtFile) throw new Error("CAMT file required");
+        const formData = new FormData();
+        formData.append("format", format);
+        formData.append("file", camtFile);
+        res = await fetch("/api/bank-transactions/import", { method: "POST", body: formData });
+    } else {
+        res = await fetch("/api/bank-transactions/import", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ csvText, format }),
+        });
+    }
     if (!res.ok) {
         const data = await res.json().catch(() => null);
         throw new Error(data?.error || "Failed to import bank transactions");
