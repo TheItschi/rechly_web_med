@@ -14,10 +14,10 @@ let cache: (Catalog & { path: string; mtime: number }) | null = null;
 export async function loadIcd10Catalog(): Promise<Catalog | null> {
     const file = icd10CatalogPath();
     try {
-        const { mtimeMs } = await stat(file);
+        const { mtimeMs } = await stat(/*turbopackIgnore: true*/ file);
         // Re-read after a new import without restarting the server.
         if (cache?.path === file && cache.mtime === mtimeMs) return cache;
-        const parsed = JSON.parse(await readFile(file, "utf8")) as { version?: string; importedAt?: string; source?: string; codes: [string, string][] };
+        const parsed = JSON.parse(await readFile(/*turbopackIgnore: true*/ file, "utf8")) as { version?: string; importedAt?: string; source?: string; codes: [string, string][] };
         cache = {
             path: file,
             mtime: mtimeMs,

@@ -18,9 +18,9 @@ let cache: { mtime: number; catalog: StoredGoaeCatalog } | null = null;
 /** Loads the uploaded catalogue (if any) and activates it for this process. */
 export async function loadGoaeCatalog(): Promise<StoredGoaeCatalog | null> {
     try {
-        const { mtimeMs } = await stat(goaeCatalogPath());
+        const { mtimeMs } = await stat(/*turbopackIgnore: true*/ goaeCatalogPath());
         if (cache?.mtime !== mtimeMs) {
-            cache = { mtime: mtimeMs, catalog: JSON.parse(await readFile(goaeCatalogPath(), "utf8")) };
+            cache = { mtime: mtimeMs, catalog: JSON.parse(await readFile(/*turbopackIgnore: true*/ goaeCatalogPath(), "utf8")) };
             setGoaeCustomCatalog(cache.catalog);
         }
         return cache.catalog;

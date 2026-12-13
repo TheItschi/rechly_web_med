@@ -31,7 +31,7 @@ const DESKTOP_USER_ID = "desktop-local-user";
 
 function resolveDataDirectory(): string {
     const configured = process.env.RECHLY_DATA_DIR;
-    return path.resolve(configured || path.join(process.cwd(), ".desktop-data"));
+    return path.resolve(/*turbopackIgnore: true*/ configured || path.join(process.cwd(), ".desktop-data"));
 }
 
 function parseQuery(query: string): ParsedQuery | null {

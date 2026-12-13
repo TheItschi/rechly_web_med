@@ -5,7 +5,10 @@ ARG NODE_IMAGE=node:22-alpine
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# Electron/electron-builder braucht nur die Desktop-App, nicht der Container
+# (spart den Electron-Download und die Deprecation-Warnungen seiner Abhängigkeiten).
+RUN npm pkg delete devDependencies.electron devDependencies.electron-builder \
+    && npm ci --no-audit --no-fund
 
 FROM deps AS builder
 # Operator legal pages / source link (baked into the client bundle)
