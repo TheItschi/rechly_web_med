@@ -6,12 +6,14 @@ import {
     DATABASE_ID,
     COLLECTIONS,
 } from "@/lib/appwrite-server";
+import { isAppwriteId } from "@/lib/server/appwriteId";
 
 export async function GET(
     _request: NextRequest,
     { params }: { params: Promise<{ id: string }> },
 ) {
     const { id } = await params;
+    if (!isAppwriteId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
     try {
         let account;
         try {
@@ -103,6 +105,7 @@ export async function PUT(
     { params }: { params: Promise<{ id: string }> },
 ) {
     const { id } = await params;
+    if (!isAppwriteId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
     try {
         let account;
         try {
@@ -158,6 +161,7 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string }> },
 ) {
     const { id } = await params;
+    if (!isAppwriteId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
     try {
         let account;
         try {

@@ -13,6 +13,7 @@ import {
     DATABASE_ID,
     COLLECTIONS,
 } from "@/lib/appwrite-server";
+import { isAppwriteId } from "@/lib/server/appwriteId";
 
 // GET single client
 export async function GET(
@@ -21,6 +22,7 @@ export async function GET(
 ) {
     try {
         const { id } = await params;
+        if (!isAppwriteId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
         let account;
         try {
             const sessionClient = await createSessionClient();
@@ -72,6 +74,7 @@ export async function PUT(
 ) {
     try {
         const { id } = await params;
+        if (!isAppwriteId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
         let account;
         try {
             const sessionClient = await createSessionClient();
@@ -151,6 +154,7 @@ export async function DELETE(
 ) {
     try {
         const { id } = await params;
+        if (!isAppwriteId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
         let account;
         try {
             const sessionClient = await createSessionClient();

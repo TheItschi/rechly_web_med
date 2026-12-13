@@ -69,6 +69,7 @@ import type {
     UserCompany,
     InvoiceWithDetails,
 } from "@/types";
+import { clearInvoiceDraft, hasDraftContent, loadInvoiceDraft, saveInvoiceDraft } from "@/lib/invoiceDraftBackup";
 
 const { Title, Text } = Typography;
 
@@ -145,6 +146,8 @@ export default function InvoiceCreatePage() {
     const [loadingHistory, setLoadingHistory] = useState(false);
     // Bumped once an uploaded GOÄ catalogue is active, so options and checks recompute.
     const [goaeCatalogVersion, setGoaeCatalogVersion] = useState(0);
+    /** Draft backup of a new invoice: only written once a stored backup was restored or declined. */
+    const [backupReady, setBackupReady] = useState(false);
 
     useEffect(() => {
         activateGoaeCatalog()
@@ -175,6 +178,77 @@ export default function InvoiceCreatePage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
     }, []);
 
+    /** A new invoice left unsaved in this tab (reload, closed by mistake) is offered back. */
+    const offerDraftRestore = (clientsData: Client[]) => {
+        const draft = loadInvoiceDraft();
+        if (!draft) {
+            setBackupReady(true);
+            return;
+        }
+        const patient = clientsData.find((c) => c.id === draft.clientId);
+        Modal.confirm({
+            title: "Nicht gespeicherte Rechnung gefunden",
+            content: `Zuletzt bearbeitet um ${dayjs(draft.savedAt).format("HH:mm")} Uhr${patient ? ` für ${patient.name}` : ""}, ${draft.lineItems.length} Position(en). Wiederherstellen?`,
+            okText: "Wiederherstellen",
+            cancelText: "Verwerfen",
+            onOk: () => {
+                setSelectedClient(patient ?? null);
+                setLineItems(draft.lineItems as LineItem[]);
+                if (draft.invoiceDate) setInvoiceDate(dayjs(draft.invoiceDate));
+                if (draft.dueDate) setDueDate(dayjs(draft.dueDate));
+                if (draft.numberTouched && draft.invoiceNumber) {
+                    setInvoiceNumber(draft.invoiceNumber);
+                    setNumberTouched(true);
+                }
+                setNotes(draft.notes ?? "");
+                if (draft.paymentTerms !== undefined) setPaymentTerms(draft.paymentTerms);
+                if (draft.introText !== undefined) setIntroText(draft.introText);
+                setDiagnoses((draft.diagnoses as InvoiceDiagnosis[] | undefined) ?? []);
+                if (draft.diagnosisDisplay) setDiagnosisDisplay(draft.diagnosisDisplay as DiagnosisDisplay);
+                setCurrentStep(Math.min(Math.max(draft.step ?? 0, 0), 2));
+                setBackupReady(true);
+            },
+            onCancel: () => {
+                clearInvoiceDraft();
+                setBackupReady(true);
+            },
+        });
+    };
+
+    // Keep the backup of a new invoice current (debounced).
+    useEffect(() => {
+        if (editId || !backupReady || createdInvoiceId) return;
+        const timer = setTimeout(() => {
+            saveInvoiceDraft({
+                clientId: selectedClient?.id,
+                lineItems,
+                invoiceDate: invoiceDate.format("YYYY-MM-DD"),
+                dueDate: dueDate.format("YYYY-MM-DD"),
+                invoiceNumber,
+                numberTouched,
+                notes,
+                paymentTerms,
+                introText,
+                diagnoses,
+                diagnosisDisplay,
+                step: currentStep,
+            });
+        }, 400);
+        return () => clearTimeout(timer);
+    }, [editId, backupReady, createdInvoiceId, selectedClient?.id, lineItems, invoiceDate, dueDate, invoiceNumber, numberTouched, notes, paymentTerms, introText, diagnoses, diagnosisDisplay, currentStep]);
+
+    // Ask before leaving the page with unsaved input (reload, closing the tab).
+    const unsaved = !createdInvoiceId && (editId ? false : hasDraftContent({ clientId: selectedClient?.id, lineItems }));
+    useEffect(() => {
+        if (!unsaved) return;
+        const warn = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = "";
+        };
+        window.addEventListener("beforeunload", warn);
+        return () => window.removeEventListener("beforeunload", warn);
+    }, [unsaved]);
+
     const loadData = async () => {
         try {
             setLoading(true);
@@ -194,7 +268,12 @@ export default function InvoiceCreatePage() {
                 await loadDraft(clientsData);
             } else {
                 const duplicateId = new URLSearchParams(window.location.search).get("duplicate");
-                if (duplicateId) await loadDuplicate(clientsData, duplicateId);
+                if (duplicateId) {
+                    await loadDuplicate(clientsData, duplicateId);
+                    setBackupReady(true);
+                } else {
+                    offerDraftRestore(clientsData);
+                }
             }
         } catch (error) {
             console.error("Error loading data:", error);
@@ -591,6 +670,7 @@ export default function InvoiceCreatePage() {
             if (created.invoiceNumber) setInvoiceNumber(created.invoiceNumber);
 
             setCreatedInvoiceId(created.id);
+            clearInvoiceDraft();
             setCurrentStep(3);
             message.success(t("invoiceCreate.created"));
         } catch (error) {

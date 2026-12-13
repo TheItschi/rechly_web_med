@@ -11,6 +11,7 @@ import {
     calculateInvoiceTotals,
     calculateLineItemTotals,
 } from "@/lib/currencyUtils";
+import { isAppwriteId } from "@/lib/server/appwriteId";
 
 export async function GET() {
     try {
@@ -132,6 +133,9 @@ export async function POST(request: NextRequest) {
         const { databases } = await createAdminClient();
         const user = await account.get();
         const body = await request.json();
+        if (!isAppwriteId(body.client_id)) {
+            return NextResponse.json({ error: "Invalid client_id" }, { status: 400 });
+        }
 
         const templateId = ID.unique();
         const totals = calculateInvoiceTotals(

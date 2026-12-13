@@ -13,6 +13,7 @@ import {
 } from "@/lib/currencyUtils";
 import dayjs from "dayjs";
 import { invoiceIdentifierDefaults } from "@/lib/server/invoiceIdentifiers";
+import { isAppwriteId } from "@/lib/server/appwriteId";
 
 function getNextDueDate(currentDate: string, interval: string): string {
     const d = dayjs(currentDate);
@@ -33,6 +34,7 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> },
 ) {
     const { id } = await params;
+    if (!isAppwriteId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
     try {
         let account;
         try {

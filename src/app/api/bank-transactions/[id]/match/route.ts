@@ -5,12 +5,14 @@ import {
     DATABASE_ID,
     COLLECTIONS,
 } from "@/lib/appwrite-server";
+import { isAppwriteId } from "@/lib/server/appwriteId";
 
 export async function POST(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> },
 ) {
     const { id } = await params;
+    if (!isAppwriteId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
     try {
         let account;
         try {
@@ -28,7 +30,7 @@ export async function POST(
         const body = await request.json();
         const { invoiceId } = body;
 
-        if (!invoiceId) {
+        if (!isAppwriteId(invoiceId)) {
             return NextResponse.json(
                 { error: "invoiceId required" },
                 { status: 400 },

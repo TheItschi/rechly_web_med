@@ -5,6 +5,7 @@ import { normalizeGoaeLine } from "@/lib/goae/line";
 import { normalizeMedicalData } from "@/lib/icd10";
 import { loadGoaeCatalog } from "@/lib/server/goaeCatalogStore";
 import { calculateInvoiceTotals, calculateLineItemTotals } from "@/lib/currencyUtils";
+import { isAppwriteId } from "@/lib/server/appwriteId";
 
 type Databases = Awaited<ReturnType<typeof createAdminClient>>["databases"];
 
@@ -32,6 +33,7 @@ interface ItemInput {
  * recomputed server-side; totals are always derived from the items.
  */
 export async function prepareInvoiceWrite(databases: Databases, userId: string, body: Record<string, unknown>) {
+    if (!isAppwriteId(body.client_id)) throw new InvoiceWriteError("Invalid client_id", 400);
     const customer = await databases.getDocument(DATABASE_ID, COLLECTIONS.CLIENTS, String(body.client_id));
     if (customer.userId !== userId) throw new InvoiceWriteError("Not found", 404);
     const companies = await databases.listDocuments(DATABASE_ID, COLLECTIONS.COMPANY_INFO, [Query.equal("userId", userId), Query.limit(1)]);

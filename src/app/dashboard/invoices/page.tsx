@@ -7,6 +7,7 @@ import {
     Button,
     Input,
     Tag,
+    Space,
     Dropdown,
     Modal,
     message,
@@ -38,6 +39,7 @@ import { runInvoiceAssistant } from "@/lib/aiService";
 import { useAiEnabled } from "@/lib/useAiEnabled";
 import { getCompanyInfo } from "@/lib/companyService";
 import type { InvoiceWithClient, Invoice } from "@/types";
+import { daysOverdue } from "@/lib/invoiceDue";
 
 const statusColors: Record<string, string> = {
     draft: "default",
@@ -290,6 +292,26 @@ export default function InvoicesPage() {
                 new Date(b.issue_date).getTime(),
         },
         {
+            title: "Fällig",
+            dataIndex: "due_date",
+            key: "due_date",
+            render: (date: string | undefined, record) => {
+                if (!date) return "–";
+                const overdue = daysOverdue(record);
+                return overdue ? (
+                    <Space size={4} wrap>
+                        <span style={{ color: "#cf1322" }}>{formatDateGerman(date)}</span>
+                        <Tag color="red">{overdue === 1 ? "1 Tag überfällig" : `${overdue} Tage überfällig`}</Tag>
+                    </Space>
+                ) : (
+                    <span style={{ color: record.status === "paid" || record.status === "cancelled" ? "rgba(0,0,0,0.35)" : undefined }}>
+                        {formatDateGerman(date)}
+                    </span>
+                );
+            },
+            sorter: (a, b) => new Date(a.due_date ?? 0).getTime() - new Date(b.due_date ?? 0).getTime(),
+        },
+        {
             title: t("invoices.amount"),
             dataIndex: "total_gross",
             key: "total_gross",
@@ -309,8 +331,10 @@ export default function InvoicesPage() {
                 { text: t("status.sent"), value: "sent" },
                 { text: t("status.paid"), value: "paid" },
                 { text: t("status.cancelled"), value: "cancelled" },
+                { text: "Überfällig", value: "overdue" },
             ],
-            onFilter: (value, record) => record.status === value,
+            onFilter: (value, record) =>
+                value === "overdue" ? daysOverdue(record) > 0 : record.status === value,
         },
         {
             title: "",

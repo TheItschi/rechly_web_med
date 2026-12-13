@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSessionClient, createAdminClient, DATABASE_ID, COLLECTIONS } from "@/lib/appwrite-server";
+import { isAppwriteId } from "@/lib/server/appwriteId";
 
 // DELETE /api/invoice-templates/[id] — delete own template
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -13,6 +14,7 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
         const user = await account.get();
         const { databases } = await createAdminClient();
         const { id } = await params;
+        if (!isAppwriteId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
         const doc = await databases.getDocument(DATABASE_ID, COLLECTIONS.INVOICE_TEMPLATES, id);
         if (doc.userId !== user.$id) return NextResponse.json({ error: "Not found" }, { status: 404 });
         await databases.deleteDocument(DATABASE_ID, COLLECTIONS.INVOICE_TEMPLATES, id);

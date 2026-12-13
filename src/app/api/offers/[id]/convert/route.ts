@@ -8,6 +8,7 @@ import {
     DATABASE_ID,
     COLLECTIONS,
 } from "@/lib/appwrite-server";
+import { isAppwriteId } from "@/lib/server/appwriteId";
 
 export async function POST(
     _req: NextRequest,
@@ -15,6 +16,7 @@ export async function POST(
 ) {
     try {
         const { id } = await params;
+        if (!isAppwriteId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
         let account;
         try {
             const sessionClient = await createSessionClient();

@@ -24,6 +24,7 @@ import {
     EditOutlined,
     DeleteOutlined,
     CheckCircleOutlined,
+    SendOutlined,
     ClockCircleOutlined,
     PrinterOutlined,
     RobotOutlined,
@@ -46,6 +47,7 @@ import type { InvoiceItem, InvoiceWithDetails, UserCompany } from "@/types";
 import { formatFactor } from "@/lib/goae/fees";
 import { formatDiagnosis } from "@/lib/icd10";
 import { EmailDraftModal, type EmailDraftOptions } from "@/components/invoices/EmailDraftModal";
+import { daysOverdue } from "@/lib/invoiceDue";
 
 const { Title, Text } = Typography;
 
@@ -260,6 +262,11 @@ export default function InvoiceDetailPage() {
         }
     };
 
+    /** One highlighted next step per status: send a draft, collect a sent invoice, otherwise the PDF. */
+    const mainAction: "sent" | "paid" | "pdf" =
+        invoice?.status === "draft" ? "sent" : invoice?.status === "sent" ? "paid" : "pdf";
+    const overdueDays = invoice ? daysOverdue(invoice) : 0;
+
     const statusMenuItems = [
         {
             key: "draft",
@@ -387,6 +394,11 @@ export default function InvoiceDetailPage() {
                     <Tag color={config.color} icon={config.icon}>
                         {config.label}
                     </Tag>
+                    {overdueDays > 0 && (
+                        <Tag color="red">
+                            {overdueDays === 1 ? "1 Tag überfällig" : `${overdueDays} Tage überfällig`}
+                        </Tag>
+                    )}
                 </Space>
 
                 <Space wrap>
@@ -413,7 +425,7 @@ export default function InvoiceDetailPage() {
                         </Button>
                     )}
                     <Button
-                        type="primary"
+                        type={mainAction === "pdf" ? "primary" : "default"}
                         icon={<FilePdfOutlined />}
                         onClick={() =>
                             router.push(`/dashboard/invoices/${invoice.id}/pdf`)
@@ -421,6 +433,24 @@ export default function InvoiceDetailPage() {
                     >
                         PDF
                     </Button>
+                    {mainAction === "sent" && (
+                        <Button
+                            type="primary"
+                            icon={<SendOutlined />}
+                            onClick={() => void handleStatusChange("sent")}
+                        >
+                            {t("invoiceDetail.markSent")}
+                        </Button>
+                    )}
+                    {mainAction === "paid" && (
+                        <Button
+                            type="primary"
+                            icon={<CheckCircleOutlined />}
+                            onClick={() => void handleStatusChange("paid")}
+                        >
+                            {t("invoiceDetail.markPaid")}
+                        </Button>
+                    )}
                     <Button
                         danger
                         icon={<DeleteOutlined />}
@@ -457,9 +487,13 @@ export default function InvoiceDetailPage() {
                                 {formatDateGerman(invoice.issue_date)}
                             </Descriptions.Item>
                             <Descriptions.Item label={t("invoiceDetail.dueDate")}>
-                                {invoice.due_date
-                                    ? formatDateGerman(invoice.due_date)
-                                    : "-"}
+                                {invoice.due_date ? (
+                                    <span style={overdueDays > 0 ? { color: "#cf1322" } : undefined}>
+                                        {formatDateGerman(invoice.due_date)}
+                                    </span>
+                                ) : (
+                                    "-"
+                                )}
                             </Descriptions.Item>
                             <Descriptions.Item label={t("invoiceDetail.currency")}>
                                 EUR
